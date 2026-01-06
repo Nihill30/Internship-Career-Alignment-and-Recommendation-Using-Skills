@@ -1,0 +1,77 @@
+import json
+import time
+from pusher import push
+from langchain_community.llms import Ollama
+
+llm = Ollama(model="llama2")
+
+def get_response(input):
+    response = llm.invoke(input)
+    return response
+
+input_prompt = """
+Act like a skilled and experienced internship coordinator with a deep
+understanding of the tech field,
+software engineering, data science, data analysis, and big data engineering.
+Your task is to evaluate
+the student's profile based on the given internship requirements. Consider the
+competitive job market
+and provide the best assistance for improving their chances of securing an
+internship. Assign a
+percentage match based on the internship requirements and identify any missing
+skills or experiences
+with high accuracy. Give Internship Match Score very Strict
+Student profile as JSON: {text}
+Internship requirements: {internship_reqs}
+I want the response in the following structure:
+{{
+"Internship_Match": "%",
+"MissingSkillsOrExperiences": [],
+"Relevant Skills": [],
+"Name": "{name}",
+"Mail": "{mail}"
+}}
+"""
+
+def main(internship_reqs, json_data, id):
+    ID = id
+    print("Started process", str(id))
+
+    log_file = open("log1.txt", "w")
+    tot_st_time = time.time()
+    final_json = []
+
+    for data in json_data:
+        p_time = time.time()
+
+        response = get_response(
+            input_prompt.format(
+                text=data,
+                internship_reqs=internship_reqs,
+                name=data['name'],
+                mail=data['mail']
+            )
+        )
+
+        log_file.writelines(str(data))
+        log_file.writelines(response)
+        log_file.writelines("\n\n\n\n\n")
+        log_file.writelines("*" * 50)
+
+        start_index = response.find('{')
+        end_index = response.rfind('}') + 1
+        json_d = response[start_index:end_index]
+
+        data = json.loads(json_d)
+        print("PP", data)
+
+        final_json.append(data)
+        print("updating", final_json)
+        print('\n\nprocessing time:', time.time() - p_time, 'sec')
+
+    print(final_json)
+
+    u_f_json = json.dumps(final_json, indent=4)
+    push(ID, u_f_json)
+
+    print("Total run time =", (time.time() - tot_st_time) / 60, "minutes")
